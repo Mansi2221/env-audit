@@ -1,0 +1,32 @@
+name: 'Env Audit'
+description: 'Checks that all environment variables used in code are documented in .env.example'
+branding:
+  icon: 'shield'
+  color: 'green'
+
+inputs:
+  env-file:
+    description: 'Path to env documentation file'
+    default: '.env.example'
+  scan-dirs:
+    description: 'Comma-separated directories to scan'
+    default: 'src,lib,app,pages,api,server,scripts'
+  extensions:
+    description: 'Comma-separated file extensions to scan'
+    default: 'js,ts,jsx,tsx,py,rb,go,rs'
+  ignore-patterns:
+    description: 'Comma-separated env var patterns to ignore (regex)'
+    default: 'NODE_ENV,HOME,PATH,USER,SHELL,TERM,PWD,LANG'
+  fail-on-missing:
+    description: 'Fail the check if undocumented env vars found'
+    default: 'true'
+
+outputs:
+  missing:
+    description: 'JSON array of undocumented env var names'
+  documented:
+    description: 'JSON array of documented env var names'
+
+runs:
+  using: 'node20'
+  main: 'index.js'

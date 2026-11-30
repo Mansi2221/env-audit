@@ -1,0 +1,7 @@
+{
+  "name": "env-audit",
+  "version": "1.0.0",
+  "description": "GitHub Action that checks all environment variables in code are documented",
+  "main": "index.js",
+  "license": "MIT"
+}

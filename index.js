@@ -1,0 +1,164 @@
+const fs = require("fs");
+const path = require("path");
+
+const PATTERNS = [
+  /process\.env\.([A-Z_][A-Z0-9_]*)/g,
+  /process\.env\[['"]([A-Z_][A-Z0-9_]*)['"]\]/g,
+  /os\.environ\[['"]([A-Z_][A-Z0-9_]*)['"]\]/g,
+  /os\.environ\.get\(['"]([A-Z_][A-Z0-9_]*)['"]/g,
+  /os\.getenv\(['"]([A-Z_][A-Z0-9_]*)['"]/g,
+  /ENV\[['"]([A-Z_][A-Z0-9_]*)['"]\]/g,
+  /env::var\(['"]([A-Z_][A-Z0-9_]*)['"]\)/g,
+  /os\.Getenv\(['"]([A-Z_][A-Z0-9_]*)['"]\)/g,
+  /Deno\.env\.get\(['"]([A-Z_][A-Z0-9_]*)['"]\)/g,
+];
+
+function findFiles(dir, extensions) {
+  const results = [];
+  if (!fs.existsSync(dir)) return results;
+
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  for (const entry of entries) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
+
+    if (entry.isDirectory()) {
+      results.push(...findFiles(fullPath, extensions));
+    } else if (extensions.some((ext) => entry.name.endsWith(`.${ext}`))) {
+      results.push(fullPath);
+    }
+  }
+  return results;
+}
+
+function extractEnvVars(content) {
+  const vars = new Set();
+  for (const pattern of PATTERNS) {
+    const regex = new RegExp(pattern.source, pattern.flags);
+    let match;
+    while ((match = regex.exec(content)) !== null) {
+      vars.add(match[1]);
+    }
+  }
+  return vars;
+}
+
+function parseEnvFile(filePath) {
+  const vars = new Set();
+  if (!fs.existsSync(filePath)) return vars;
+
+  const content = fs.readFileSync(filePath, "utf8");
+  for (const line of content.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eqIdx = trimmed.indexOf("=");
+    if (eqIdx > 0) {
+      vars.add(trimmed.slice(0, eqIdx).trim());
+    }
+  }
+  return vars;
+}
+
+async function run() {
+  const envFile = process.env.INPUT_ENV_FILE || ".env.example";
+  const scanDirs = (
+    process.env.INPUT_SCAN_DIRS || "src,lib,app,pages,api,server,scripts"
+  )
+    .split(",")
+    .map((d) => d.trim());
+  const extensions = (
+    process.env.INPUT_EXTENSIONS || "js,ts,jsx,tsx,py,rb,go,rs"
+  )
+    .split(",")
+    .map((e) => e.trim());
+  const ignorePatterns = (
+    process.env.INPUT_IGNORE_PATTERNS ||
+    "NODE_ENV,HOME,PATH,USER,SHELL,TERM,PWD,LANG"
+  )
+    .split(",")
+    .map((p) => new RegExp(`^${p.trim()}$`));
+  const failOnMissing =
+    (process.env.INPUT_FAIL_ON_MISSING || "true") === "true";
+
+  const documented = parseEnvFile(envFile);
+  console.log(
+    `Found ${documented.size} documented env vars in ${envFile}`
+  );
+
+  const usedVars = new Set();
+  const varLocations = {};
+
+  for (const dir of scanDirs) {
+    const files = findFiles(dir, extensions);
+    for (const file of files) {
+      const content = fs.readFileSync(file, "utf8");
+      const vars = extractEnvVars(content);
+      for (const v of vars) {
+        usedVars.add(v);
+        if (!varLocations[v]) varLocations[v] = [];
+        varLocations[v].push(file);
+      }
+    }
+  }
+
+  if (usedVars.size === 0) {
+    console.log("No environment variables found in scanned files");
+
+    if (scanDirs.every((d) => !fs.existsSync(d))) {
+      const rootFiles = findFiles(".", extensions);
+      for (const file of rootFiles) {
+        const content = fs.readFileSync(file, "utf8");
+        const vars = extractEnvVars(content);
+        for (const v of vars) {
+          usedVars.add(v);
+          if (!varLocations[v]) varLocations[v] = [];
+          varLocations[v].push(file);
+        }
+      }
+    }
+  }
+
+  console.log(`Found ${usedVars.size} env vars used in code`);
+
+  const missing = [];
+  for (const v of usedVars) {
+    if (documented.has(v)) continue;
+    if (ignorePatterns.some((p) => p.test(v))) continue;
+    missing.push(v);
+  }
+
+  if (missing.length === 0) {
+    console.log("All environment variables are documented!");
+  } else {
+    console.log(`\nMissing from ${envFile}:`);
+    for (const v of missing.sort()) {
+      const locations = varLocations[v] || [];
+      console.log(`  ${v}`);
+      for (const loc of locations.slice(0, 3)) {
+        console.log(`    └─ ${loc}`);
+      }
+      if (locations.length > 3) {
+        console.log(`    └─ ... and ${locations.length - 3} more`);
+      }
+    }
+  }
+
+  console.log(
+    `::set-output name=missing::${JSON.stringify(missing)}`
+  );
+  console.log(
+    `::set-output name=documented::${JSON.stringify(Array.from(documented))}`
+  );
+
+  if (missing.length > 0 && failOnMissing) {
+    console.log(
+      `\n::error::${missing.length} undocumented environment variable(s) found. Add them to ${envFile}.`
+    );
+    process.exit(1);
+  }
+}
+
+run().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
