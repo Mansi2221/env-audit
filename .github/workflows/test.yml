@@ -1,0 +1,16 @@
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run on this repo (no envs expected)
+        uses: ./
+        with:
+          fail-on-missing: 'false'
+          scan-dirs: '.'
+          extensions: 'js'

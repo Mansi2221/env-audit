@@ -3,5 +3,14 @@
   "version": "1.0.0",
   "description": "GitHub Action that checks all environment variables in code are documented",
   "main": "index.js",
-  "license": "MIT"
+  "license": "MIT",
+  "author": "Mansi Patil",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Mansi2221/env-audit.git"
+  },
+  "keywords": [
+    "github-action",
+    "env-audit"
+  ]
 }
