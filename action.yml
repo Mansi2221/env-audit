@@ -1,5 +1,6 @@
 name: 'Env Audit'
 description: 'Checks that all environment variables used in code are documented in .env.example'
+author: 'Mansi2221'
 branding:
   icon: 'shield'
   color: 'green'
