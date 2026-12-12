@@ -1,5 +1,8 @@
 # Env Audit
 
+[![GitHub Marketplace](https://img.shields.io/badge/Marketplace-Env%20Audit-green?style=flat-square&logo=github)](https://github.com/marketplace/actions/env-audit)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](LICENSE)
+
 A GitHub Action that checks every environment variable used in your code is documented in `.env.example`. Catches undocumented env vars before they cause production incidents.
 
 ## Quick Start
