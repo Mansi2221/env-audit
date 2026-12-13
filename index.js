@@ -28,8 +28,10 @@ function findFiles(dir, extensions) {
   const entries = fs.readdirSync(dir, { withFileTypes: true });
   for (const entry of entries) {
     const fullPath = path.join(dir, entry.name);
-    if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
+    const skipDirs = ["node_modules", "vendor", "dist", "build", "__pycache__", ".git"];
+    if (entry.name.startsWith(".") || skipDirs.includes(entry.name)) continue;
 
+    if (entry.isSymbolicLink()) continue;
     if (entry.isDirectory()) {
       results.push(...findFiles(fullPath, extensions));
     } else if (extensions.some((ext) => entry.name.endsWith(`.${ext}`))) {
@@ -109,12 +111,16 @@ async function run() {
   for (const dir of scanDirs) {
     const files = findFiles(dir, extensions);
     for (const file of files) {
-      const content = fs.readFileSync(file, "utf8");
-      const vars = extractEnvVars(content);
-      for (const v of vars) {
-        usedVars.add(v);
-        if (!varLocations[v]) varLocations[v] = [];
-        varLocations[v].push(file);
+      try {
+        const content = fs.readFileSync(file, "utf8");
+        const vars = extractEnvVars(content);
+        for (const v of vars) {
+          usedVars.add(v);
+          if (!varLocations[v]) varLocations[v] = [];
+          varLocations[v].push(file);
+        }
+      } catch (err) {
+        console.warn(`Warning: could not read ${file}: ${err.message}`);
       }
     }
   }
@@ -125,12 +131,16 @@ async function run() {
     if (scanDirs.every((d) => !fs.existsSync(d))) {
       const rootFiles = findFiles(".", extensions);
       for (const file of rootFiles) {
-        const content = fs.readFileSync(file, "utf8");
-        const vars = extractEnvVars(content);
-        for (const v of vars) {
-          usedVars.add(v);
-          if (!varLocations[v]) varLocations[v] = [];
-          varLocations[v].push(file);
+        try {
+          const content = fs.readFileSync(file, "utf8");
+          const vars = extractEnvVars(content);
+          for (const v of vars) {
+            usedVars.add(v);
+            if (!varLocations[v]) varLocations[v] = [];
+            varLocations[v].push(file);
+          }
+        } catch (err) {
+          console.warn(`Warning: could not read ${file}: ${err.message}`);
         }
       }
     }
