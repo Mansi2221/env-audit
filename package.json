@@ -1,8 +1,12 @@
 {
   "name": "env-audit",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "GitHub Action that checks all environment variables in code are documented",
   "main": "index.js",
+  "scripts": {
+    "test": "node index.test.js",
+    "lint": "node --check index.js"
+  },
   "license": "MIT",
   "author": "Mansi Patil",
   "repository": {
@@ -11,6 +15,12 @@
   },
   "keywords": [
     "github-action",
-    "env-audit"
-  ]
+    "env-audit",
+    "environment-variables",
+    "dotenv",
+    "ci"
+  ],
+  "engines": {
+    "node": ">=20"
+  }
 }
