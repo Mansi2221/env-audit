@@ -1,6 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 
+/** Regex patterns for detecting environment variable access across languages */
 const PATTERNS = [
   /process\.env\.([A-Z_][A-Z0-9_]*)/g,
   /process\.env\[['"]([A-Z_][A-Z0-9_]*)['"]\]/g,
@@ -13,6 +14,13 @@ const PATTERNS = [
   /Deno\.env\.get\(['"]([A-Z_][A-Z0-9_]*)['"]\)/g,
 ];
 
+/**
+ * Recursively find files matching given extensions in a directory.
+ * Skips hidden directories and node_modules.
+ * @param {string} dir - Directory to search
+ * @param {string[]} extensions - File extensions to match (without dots)
+ * @returns {string[]} Array of matching file paths
+ */
 function findFiles(dir, extensions) {
   const results = [];
   if (!fs.existsSync(dir)) return results;
@@ -31,6 +39,11 @@ function findFiles(dir, extensions) {
   return results;
 }
 
+/**
+ * Extract environment variable names from source code content.
+ * @param {string} content - Source code to scan
+ * @returns {Set<string>} Set of environment variable names found
+ */
 function extractEnvVars(content) {
   const vars = new Set();
   for (const pattern of PATTERNS) {
@@ -43,6 +56,11 @@ function extractEnvVars(content) {
   return vars;
 }
 
+/**
+ * Parse a .env-style file and return the set of variable names defined in it.
+ * @param {string} filePath - Path to the env file
+ * @returns {Set<string>} Set of variable names
+ */
 function parseEnvFile(filePath) {
   const vars = new Set();
   if (!fs.existsSync(filePath)) return vars;
@@ -143,12 +161,26 @@ async function run() {
     }
   }
 
-  console.log(
-    `::set-output name=missing::${JSON.stringify(missing)}`
-  );
-  console.log(
-    `::set-output name=documented::${JSON.stringify(Array.from(documented))}`
-  );
+  // Write outputs using GITHUB_OUTPUT (the modern approach) with
+  // a fallback to the deprecated ::set-output for older runners
+  const outputFile = process.env.GITHUB_OUTPUT;
+  if (outputFile) {
+    fs.appendFileSync(
+      outputFile,
+      `missing=${JSON.stringify(missing)}\n`
+    );
+    fs.appendFileSync(
+      outputFile,
+      `documented=${JSON.stringify(Array.from(documented))}\n`
+    );
+  } else {
+    console.log(
+      `::set-output name=missing::${JSON.stringify(missing)}`
+    );
+    console.log(
+      `::set-output name=documented::${JSON.stringify(Array.from(documented))}`
+    );
+  }
 
   if (missing.length > 0 && failOnMissing) {
     console.log(
@@ -158,7 +190,13 @@ async function run() {
   }
 }
 
-run().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+// Export functions for testing
+module.exports = { PATTERNS, findFiles, extractEnvVars, parseEnvFile };
+
+// Run when executed directly (not when required as a module)
+if (require.main === module) {
+  run().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

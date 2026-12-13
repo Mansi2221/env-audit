@@ -3,45 +3,8 @@ const fs = require("fs");
 const path = require("path");
 const os = require("os");
 
-// Re-implement pure functions from index.js for testing
-const PATTERNS = [
-  /process\.env\.([A-Z_][A-Z0-9_]*)/g,
-  /process\.env\[['"]([A-Z_][A-Z0-9_]*)['"]\]/g,
-  /os\.environ\[['"]([A-Z_][A-Z0-9_]*)['"]\]/g,
-  /os\.environ\.get\(['"]([A-Z_][A-Z0-9_]*)['"]/g,
-  /os\.getenv\(['"]([A-Z_][A-Z0-9_]*)['"]/g,
-  /ENV\[['"]([A-Z_][A-Z0-9_]*)['"]\]/g,
-  /env::var\(['"]([A-Z_][A-Z0-9_]*)['"]\)/g,
-  /os\.Getenv\(['"]([A-Z_][A-Z0-9_]*)['"]\)/g,
-  /Deno\.env\.get\(['"]([A-Z_][A-Z0-9_]*)['"]\)/g,
-];
-
-function extractEnvVars(content) {
-  const vars = new Set();
-  for (const pattern of PATTERNS) {
-    const regex = new RegExp(pattern.source, pattern.flags);
-    let match;
-    while ((match = regex.exec(content)) !== null) {
-      vars.add(match[1]);
-    }
-  }
-  return vars;
-}
-
-function parseEnvFile(filePath) {
-  const vars = new Set();
-  if (!fs.existsSync(filePath)) return vars;
-  const content = fs.readFileSync(filePath, "utf8");
-  for (const line of content.split("\n")) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const eqIdx = trimmed.indexOf("=");
-    if (eqIdx > 0) {
-      vars.add(trimmed.slice(0, eqIdx).trim());
-    }
-  }
-  return vars;
-}
+// Import functions directly from the main module
+const { extractEnvVars, parseEnvFile } = require("./index");
 
 let pass = 0;
 let fail = 0;
